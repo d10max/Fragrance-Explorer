@@ -25,6 +25,12 @@ public class PerfumeEntityConfiguration : IEntityTypeConfiguration<PerfumeEntity
 
         builder.HasIndex(p => p.Name);
 
+        builder.HasIndex(p => p.Slug);
+
+        builder.HasIndex(p => p.Family);
+
+        builder.HasIndex(p => p.Rating);
+
         builder.Property(p => p.ImageUrl)
             .HasMaxLength(DbConstants.UrlMaxLength);
 

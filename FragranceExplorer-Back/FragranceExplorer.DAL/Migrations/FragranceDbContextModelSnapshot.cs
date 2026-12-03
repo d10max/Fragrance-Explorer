@@ -232,7 +232,13 @@ namespace FragranceExplorer.DAL.Migrations
 
                     b.HasIndex("BrandId");
 
+                    b.HasIndex("Family");
+
                     b.HasIndex("Name");
+
+                    b.HasIndex("Rating");
+
+                    b.HasIndex("Slug");
 
                     b.ToTable("Perfumes", (string)null);
                 });

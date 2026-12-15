@@ -7,5 +7,6 @@ public record PerfumeCatalogFilter(
     string? House = null,
     bool SortAscending = false, 
     int Page = 1,
-    int PageSize = 12
+    int PageSize = 12,
+    int? BrandId = null
 );

@@ -21,6 +21,8 @@
 ## 2. Інтеграція Frontend ↔ Backend
 
 * Підключити `PerfumeCatalogPage`, `PerfumeDetailPage`, `PerfumeHousePage`, `PerfumeComparePage` та `CompareTray` до ендпоінтів Енциклопедії та Порівняння, замінивши статичні моки `perfumes.data.ts` і `houses.data.ts`.
+* Використовувати композитний ідентифікатор `"{id}-{slug}"` (або числовий `id`) у посиланнях карток каталогу, переходів із Finder та слотах `CompareTray`, щоб фланкери й однойменні аромати різних брендів завжди відкривалися детерміновано.
+* На сторінці `PerfumeComparePage` підключити вибір аромату (`Change scent ↻`) до вже реалізованого автокомпліт-ендпоінта `GET /api/perfumes/search?query=...` замість рендеру повного списку каталогу в дропдауні.
 
 ---
 

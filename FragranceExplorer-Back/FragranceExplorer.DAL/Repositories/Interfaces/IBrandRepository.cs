@@ -1,4 +1,5 @@
 using FragranceExplorer.DAL.Entities;
+using FragranceExplorer.DAL.Models;
 
 namespace FragranceExplorer.DAL.Repositories.Interfaces;
 
@@ -17,6 +18,14 @@ public interface IBrandRepository
 
     Task<BrandEntity?> GetByIdOrSlugAsync(
         string idOrSlug,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<BrandEntity>> GetBySlugsAsync(
+        IEnumerable<string> slugs,
+        CancellationToken ct = default);
+
+    Task<BrandPerfumeStats> GetBrandStatsAsync(
+        int brandId,
         CancellationToken ct = default);
 }
  

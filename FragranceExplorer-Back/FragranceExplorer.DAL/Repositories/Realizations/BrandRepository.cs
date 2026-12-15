@@ -1,5 +1,6 @@
 using FragranceExplorer.DAL.Context;
 using FragranceExplorer.DAL.Entities;
+using FragranceExplorer.DAL.Models;
 using FragranceExplorer.DAL.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,7 +31,7 @@ public class BrandRepository : IBrandRepository
 
         if (onlyCurated)
         {
-            query = query.Where(b => b.ArchiveCount > 0 || b.Location != null);
+            query = query.Where(b => (b.ArchiveCount > 0 || b.Location != null) && b.Perfumes.Any());
         }
 
         query = query
@@ -72,7 +73,7 @@ public class BrandRepository : IBrandRepository
         }
 
         var trimmed = idOrSlug.Trim();
-        if (int.TryParse(trimmed, out var id))
+        if (int.TryParse(trimmed, out var id) && id > 0)
         {
             return await _context.Brands
                 .AsNoTracking()
@@ -80,12 +81,106 @@ public class BrandRepository : IBrandRepository
         }
 
         var normalizedSlug = trimmed.ToLowerInvariant();
+        var dashIndex = normalizedSlug.IndexOf('-');
+
+        if (dashIndex > 0 &&
+            int.TryParse(normalizedSlug[..dashIndex], out var compositeId) &&
+            compositeId > 0)
+        {
+            var slugPart = normalizedSlug[(dashIndex + 1)..];
+            var compositeMatch = await _context.Brands
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Id == compositeId && b.Slug == slugPart, ct);
+
+            if (compositeMatch is not null)
+            {
+                return compositeMatch;
+            }
+        }
+
         return await _context.Brands
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 b => b.Slug == normalizedSlug
                     || EF.Functions.ILike(b.Name, trimmed)
-                    || (b.DisplayName != null && EF.Functions.ILike(b.DisplayName, trimmed)),
+                    || (b.DisplayName != null && EF.Functions.ILike(
+                        b.DisplayName, trimmed)),
                 ct);
+    }
+
+    public async Task<IReadOnlyList<BrandEntity>> GetBySlugsAsync(
+        IEnumerable<string> slugs,
+        CancellationToken ct = default)
+    {
+        var normalizedSlugs = slugs
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToList();
+
+        if (normalizedSlugs.Count == 0)
+        {
+            return [];
+        }
+
+        var brands = await _context.Brands
+            .AsNoTracking()
+            .Where(b => normalizedSlugs.Contains(b.Slug))
+            .ToListAsync(ct);
+
+        var brandsBySlug = brands.ToDictionary(b => b.Slug, StringComparer.OrdinalIgnoreCase);
+
+        return normalizedSlugs
+            .Where(brandsBySlug.ContainsKey)
+            .Select(slug => brandsBySlug[slug])
+            .ToList();
+    }
+
+    public async Task<BrandPerfumeStats> GetBrandStatsAsync(
+        int brandId,
+        CancellationToken ct = default)
+    {
+        var groups = await _context.Perfumes
+            .AsNoTracking()
+            .Where(p => p.BrandId == brandId)
+            .GroupBy(p => p.Family)
+            .Select(g => new
+            {
+                Family = g.Key,
+                Count = g.Count(),
+                RatedCount = g.Count(p => p.Rating > 0),
+                RatingSum = g.Where(p => p.Rating > 0).Sum(p => p.Rating)
+            })
+            .ToListAsync(ct);
+
+        var totalCount = groups.Sum(g => g.Count);
+        if (totalCount == 0)
+        {
+            return new BrandPerfumeStats(
+                0,
+                0.0,
+                new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["All"] = 0 });
+        }
+
+        var ratedCount = groups.Sum(g => g.RatedCount);
+        var averageRating = ratedCount > 0
+            ? Math.Round(groups.Sum(g => g.RatingSum) / ratedCount, 2)
+            : 0.0;
+        var familyCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["All"] = totalCount
+        };
+
+        foreach (var group in groups)
+        {
+            if (string.IsNullOrWhiteSpace(group.Family))
+            {
+                continue;
+            }
+
+            familyCounts[group.Family] = familyCounts.GetValueOrDefault(group.Family) + group.Count;
+        }
+
+        return new BrandPerfumeStats(totalCount, averageRating, familyCounts);
     }
 }
